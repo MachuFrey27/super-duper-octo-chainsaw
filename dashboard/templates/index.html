@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Speed Camera — Infractions</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #0f0f13; color: #e0e0e0; min-height: 100vh; }
+    header { background: #1a1a24; border-bottom: 2px solid #ff4444; padding: 1rem 2rem; display: flex; align-items: center; gap: 1rem; }
+    header h1 { font-size: 1.4rem; color: #ff4444; letter-spacing: 0.05em; }
+    header span { font-size: 0.85rem; color: #888; }
+    .stats { display: flex; gap: 1rem; padding: 1.2rem 2rem; flex-wrap: wrap; }
+    .stat-card { background: #1a1a24; border-radius: 8px; padding: 0.9rem 1.4rem; min-width: 130px; border-left: 4px solid; }
+    .stat-card.all   { border-color: #888; }
+    .stat-card.tier1 { border-color: #f0c040; }
+    .stat-card.tier2 { border-color: #f08020; }
+    .stat-card.tier3 { border-color: #e04020; }
+    .stat-card.extreme { border-color: #cc0000; }
+    .stat-card .label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: #999; }
+    .stat-card .count { font-size: 1.8rem; font-weight: 700; }
+    .stat-card .sublabel { font-size: 0.7rem; color: #666; margin-top: 2px; }
+    .filters { padding: 0 2rem 1rem; display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .filters a { text-decoration: none; padding: 0.4rem 0.9rem; border-radius: 20px; font-size: 0.8rem; border: 1px solid #333; color: #ccc; transition: all 0.15s; }
+    .filters a:hover { border-color: #666; color: #fff; }
+    .filters a.active { background: #ff4444; border-color: #ff4444; color: #fff; font-weight: 600; }
+    table { width: 100%; border-collapse: collapse; }
+    thead th { background: #1a1a24; padding: 0.7rem 1rem; text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.07em; color: #777; position: sticky; top: 0; }
+    tbody tr { border-bottom: 1px solid #1e1e28; transition: background 0.1s; cursor: pointer; }
+    tbody tr:hover { background: #1a1a24; }
+    td { padding: 0.65rem 1rem; font-size: 0.88rem; vertical-align: middle; }
+    .badge { display: inline-block; padding: 0.2rem 0.55rem; border-radius: 4px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+    .badge.tier1   { background: #433010; color: #f0c040; }
+    .badge.tier2   { background: #3a1e08; color: #f08020; }
+    .badge.tier3   { background: #2e1008; color: #e04020; }
+    .badge.extreme { background: #1f0000; color: #ff3333; border: 1px solid #ff3333; }
+    .speed { font-weight: 700; font-size: 1rem; }
+    .speed.tier1   { color: #f0c040; }
+    .speed.tier2   { color: #f08020; }
+    .speed.tier3   { color: #e04020; }
+    .speed.extreme { color: #ff3333; }
+    .plate { font-family: monospace; font-size: 0.95rem; background: #222; padding: 0.1rem 0.4rem; border-radius: 3px; }
+    .table-wrap { overflow-x: auto; padding: 0 0 2rem; }
+    .empty { text-align: center; color: #555; padding: 4rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Speed Camera</h1>
+    <span>Minnesota Ave &mdash; {{ speed_limit }} MPH zone</span>
+  </header>
+
+  <div class="stats">
+    <div class="stat-card all">
+      <div class="label">Total</div>
+      <div class="count">{{ infractions | length }}</div>
+      <div class="sublabel">shown</div>
+    </div>
+    <div class="stat-card tier1">
+      <div class="label">Tier 1</div>
+      <div class="count">{{ counts.tier1 }}</div>
+      <div class="sublabel">10–14 MPH over</div>
+    </div>
+    <div class="stat-card tier2">
+      <div class="label">Tier 2</div>
+      <div class="count">{{ counts.tier2 }}</div>
+      <div class="sublabel">15–19 MPH over</div>
+    </div>
+    <div class="stat-card tier3">
+      <div class="label">Tier 3</div>
+      <div class="count">{{ counts.tier3 }}</div>
+      <div class="sublabel">20–39 MPH over</div>
+    </div>
+    <div class="stat-card extreme">
+      <div class="label">Extreme</div>
+      <div class="count">{{ counts.extreme }}</div>
+      <div class="sublabel">40+ MPH over</div>
+    </div>
+  </div>
+
+  <div class="filters">
+    <a href="/" class="{{ 'active' if active_tier == 'all' else '' }}">All</a>
+    <a href="/?tier=tier1" class="{{ 'active' if active_tier == 'tier1' else '' }}">Tier 1 &mdash; 35–39 MPH</a>
+    <a href="/?tier=tier2" class="{{ 'active' if active_tier == 'tier2' else '' }}">Tier 2 &mdash; 40–44 MPH</a>
+    <a href="/?tier=tier3" class="{{ 'active' if active_tier == 'tier3' else '' }}">Tier 3 &mdash; 45–64 MPH</a>
+    <a href="/?tier=extreme" class="{{ 'active' if active_tier == 'extreme' else '' }}">&#9888; Extreme &mdash; 65+ MPH</a>
+  </div>
+
+  <div class="table-wrap">
+    {% if infractions %}
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Time</th>
+          <th>Speed</th>
+          <th>Over</th>
+          <th>Tier</th>
+          <th>Plate</th>
+          <th>Vehicle</th>
+          <th>Direction</th>
+          <th>Evidence</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inf in infractions %}
+        <tr onclick="window.location='/infraction/{{ inf.id }}'">
+          <td style="color:#555">{{ inf.id }}</td>
+          <td>{{ inf.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+          <td><span class="speed {{ inf.tier }}">{{ inf.speed_mph }} MPH</span></td>
+          <td style="color:#888">+{{ inf.overspeed_mph }} MPH</td>
+          <td><span class="badge {{ inf.tier }}">{{ inf.tier }}</span></td>
+          <td>{% if inf.plate_text %}<span class="plate">{{ inf.plate_text }}</span>{% else %}&mdash;{% endif %}</td>
+          <td style="color:#aaa">{{ inf.vehicle_class or '&mdash;' }}</td>
+          <td style="color:#aaa">{{ inf.direction or '&mdash;' }}</td>
+          <td style="color:#555; font-size:0.75rem">
+            {% if inf.video_path %}&#9654;{% endif %}
+            {% if inf.plate_img_path %}&#128248;{% endif %}
+            {% if inf.face_img_path %}&#128100;{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">No infractions recorded yet.</div>
+    {% endif %}
+  </div>
+</body>
+</html>

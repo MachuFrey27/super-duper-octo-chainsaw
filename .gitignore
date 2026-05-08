@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+data/infractions.db
+data/clips/
+data/calibration.json
+*.egg-info/
+dist/
+build/
+.venv/
+venv/

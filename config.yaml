@@ -1,0 +1,32 @@
+camera:
+  rtsp_url: "rtsp://admin:password@192.168.1.100:554/stream1"
+  fps: 15
+  resolution: [1920, 1080]
+
+speed:
+  limit_mph: 25
+  min_track_frames: 8
+  smoothing_window: 10
+  tiers:
+    tier1: 35
+    tier2: 40
+    tier3: 45
+    extreme: 65
+
+buffer:
+  pre_event_seconds: 10
+  post_event_seconds: 5
+
+recognition:
+  plate_confidence_threshold: 0.5
+  face_confidence_threshold: 0.7
+
+paths:
+  calibration: "data/calibration.json"
+  database: "data/infractions.db"
+  clips_dir: "data/clips"
+
+dashboard:
+  host: "0.0.0.0"
+  port: 5000
+  debug: false

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Infraction #{{ rec.id }}</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #0f0f13; color: #e0e0e0; min-height: 100vh; }
+    header { background: #1a1a24; border-bottom: 2px solid #ff4444; padding: 1rem 2rem; display: flex; align-items: center; gap: 1.5rem; }
+    header a { color: #ff4444; text-decoration: none; font-size: 0.9rem; }
+    header h1 { font-size: 1.3rem; }
+    .container { max-width: 1100px; margin: 2rem auto; padding: 0 1.5rem; display: grid; gap: 1.5rem; }
+    .card { background: #1a1a24; border-radius: 10px; padding: 1.4rem; }
+    .card h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.08em; color: #666; margin-bottom: 1rem; border-bottom: 1px solid #222; padding-bottom: 0.5rem; }
+    .meta-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1rem; }
+    .meta-item .label { font-size: 0.7rem; color: #666; text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 0.2rem; }
+    .meta-item .value { font-size: 1.05rem; font-weight: 600; }
+    .speed.tier1   { color: #f0c040; }
+    .speed.tier2   { color: #f08020; }
+    .speed.tier3   { color: #e04020; }
+    .speed.extreme { color: #ff3333; }
+    .badge { display: inline-block; padding: 0.25rem 0.6rem; border-radius: 5px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+    .badge.tier1   { background: #433010; color: #f0c040; }
+    .badge.tier2   { background: #3a1e08; color: #f08020; }
+    .badge.tier3   { background: #2e1008; color: #e04020; }
+    .badge.extreme { background: #1f0000; color: #ff3333; border: 1px solid #ff3333; }
+    .plate-text { font-family: monospace; font-size: 1.5rem; background: #111; padding: 0.3rem 0.8rem; border-radius: 5px; display: inline-block; letter-spacing: 0.15em; }
+    .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+    .media-item { border-radius: 8px; overflow: hidden; background: #111; }
+    .media-item .media-label { font-size: 0.7rem; text-transform: uppercase; color: #666; padding: 0.4rem 0.6rem; }
+    .media-item img { width: 100%; height: auto; display: block; max-height: 240px; object-fit: cover; }
+    .media-item video { width: 100%; display: block; max-height: 340px; }
+    .no-media { color: #444; font-style: italic; font-size: 0.9rem; }
+    .extreme-banner { background: #1f0000; border: 1px solid #ff3333; border-radius: 8px; padding: 1rem 1.4rem; color: #ff3333; font-weight: 700; font-size: 1.05rem; display: flex; align-items: center; gap: 0.7rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/">&larr; Back</a>
+    <h1>Infraction #{{ rec.id }}</h1>
+  </header>
+
+  <div class="container">
+    {% if rec.tier == 'extreme' %}
+    <div class="extreme-banner">
+      &#9888; EXTREME SPEEDER &mdash; {{ rec.speed_mph }} MPH in a {{ speed_limit }} MPH zone (+{{ rec.overspeed_mph }} MPH over)
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <h2>Details</h2>
+      <div class="meta-grid">
+        <div class="meta-item">
+          <div class="label">Recorded</div>
+          <div class="value">{{ rec.timestamp.strftime('%Y-%m-%d') }}<br><span style="color:#888">{{ rec.timestamp.strftime('%H:%M:%S UTC') }}</span></div>
+        </div>
+        <div class="meta-item">
+          <div class="label">Speed</div>
+          <div class="value speed {{ rec.tier }}">{{ rec.speed_mph }} MPH</div>
+        </div>
+        <div class="meta-item">
+          <div class="label">Over Limit</div>
+          <div class="value speed {{ rec.tier }}">+{{ rec.overspeed_mph }} MPH</div>
+        </div>
+        <div class="meta-item">
+          <div class="label">Tier</div>
+          <div class="value"><span class="badge {{ rec.tier }}">{{ rec.tier }}</span></div>
+        </div>
+        <div class="meta-item">
+          <div class="label">Vehicle</div>
+          <div class="value">{{ rec.vehicle_class or 'Unknown' }}</div>
+        </div>
+        <div class="meta-item">
+          <div class="label">Direction</div>
+          <div class="value">{{ rec.direction or 'Unknown' }}</div>
+        </div>
+        <div class="meta-item">
+          <div class="label">License Plate</div>
+          <div class="value">
+            {% if rec.plate_text %}
+              <span class="plate-text">{{ rec.plate_text }}</span>
+              <div style="font-size:0.7rem;color:#555;margin-top:0.3rem">{{ (rec.plate_confidence * 100)|int }}% confidence</div>
+            {% else %}
+              <span style="color:#555">Not captured</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Evidence</h2>
+      {% set has_media = rec.video_path or rec.vehicle_img_path or rec.plate_img_path or rec.face_img_path %}
+      {% if has_media %}
+      <div class="media-grid">
+        {% if rec.video_path %}
+        <div class="media-item" style="grid-column: 1 / -1;">
+          <div class="media-label">&#9654; Video Clip</div>
+          <video controls>
+            <source src="/media/{{ rec.video_path | replace('data/', '', 1) }}" type="video/mp4">
+          </video>
+        </div>
+        {% endif %}
+        {% if rec.vehicle_img_path %}
+        <div class="media-item">
+          <div class="media-label">&#128663; Vehicle</div>
+          <img src="/media/{{ rec.vehicle_img_path | replace('data/', '', 1) }}" alt="Vehicle">
+        </div>
+        {% endif %}
+        {% if rec.plate_img_path %}
+        <div class="media-item">
+          <div class="media-label">&#128248; License Plate</div>
+          <img src="/media/{{ rec.plate_img_path | replace('data/', '', 1) }}" alt="License Plate">
+        </div>
+        {% endif %}
+        {% if rec.face_img_path %}
+        <div class="media-item">
+          <div class="media-label">&#128100; Driver Face</div>
+          <img src="/media/{{ rec.face_img_path | replace('data/', '', 1) }}" alt="Driver Face">
+        </div>
+        {% endif %}
+      </div>
+      {% else %}
+      <p class="no-media">No media saved for this infraction.</p>
+      {% endif %}
+    </div>
+  </div>
+</body>
+</html>
